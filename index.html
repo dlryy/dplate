@@ -101,6 +101,18 @@ details.prices summary{cursor:pointer;font-weight:500;min-height:44px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
+.obnav{display:none}
+.link{border:0;background:none;color:var(--red);text-decoration:underline;cursor:pointer;min-height:44px;font-size:14px;justify-self:start;padding:0}
+body.ob main{grid-template-columns:minmax(0,560px);justify-content:center}
+body.ob main>section,body.ob #tabs,body.ob .go,body.ob #obstart{display:none!important}
+body.ob aside{display:grid!important}
+body.ob aside [data-st]:not(.on){display:none}
+body.ob .obnav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;position:sticky;bottom:0;background:var(--bg);padding:12px 0 calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.obnav div{display:flex;gap:8px}
+.obnav button{min-height:52px;border-radius:14px;font-weight:700;font-size:17px;cursor:pointer;padding:0 22px;border:0;background:var(--mus);color:#221714}
+.obnav button.ghost{background:var(--card);color:var(--ink);border:2px solid var(--line);font-weight:500}
+body.ob header p{display:block}
+
 #tabs,.dpick{display:none}
 @media(max-width:700px){
 body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
@@ -133,15 +145,15 @@ section.shop{margin-top:0}
 
 <main>
 <aside aria-label="Ayarlar">
-<div>
+<div data-st="1">
 <h2>Hedefin</h2><p class="dt" style="margin-top:-6px">Kas kazan ve Kilo ver birlikte seçilebilir.</p>
 <div class="seg" id="goal">
 <button data-v="kas">Kas kazan</button><button data-v="kilo">Kilo ver</button><button data-v="koru">Formu koru</button>
 </div>
 <p class="dt" id="goalnote" style="margin-top:8px"></p>
 </div>
-<div>
-<h3>Senin için</h3>
+<div data-st="2">
+<h2>Senin için</h2>
 <div class="row">
 <label>Cinsiyet<select id="sex"><option value="e">Erkek</option><option value="k">Kadın</option></select></label>
 <label>Yaş<input id="age" type="number" inputmode="numeric" min="14" max="90"></label>
@@ -152,7 +164,7 @@ section.shop{margin-top:0}
 <option value="1.2">Masa başı, spor yok</option><option value="1.375">Haftada 1–3 gün spor</option><option value="1.55">Haftada 3–5 gün spor</option><option value="1.725">Neredeyse her gün yoğun spor</option>
 </select></label>
 </div>
-<div>
+<div data-st="4">
 <h2>Bütçe</h2>
 <div class="row">
 <label>Haftalık bütçe (₺)<input id="budget" type="number" inputmode="numeric" min="0" step="50"></label>
@@ -168,13 +180,15 @@ section.shop{margin-top:0}
 <h3 style="margin-top:12px">Hazırlık süresi</h3>
 <div class="seg two" id="fast"><button data-v="false">Fark etmez</button><button data-v="true">Hızlı, en çok 30 dk</button></div>
 </div>
-<div>
+<div data-st="3">
 <h2>Yemediklerin</h2>
 <div class="presets"><button data-p="vej">Vejetaryen</button><button data-p="vegan">Vegan</button><button data-p="none">Temizle</button></div>
 <div class="chips" id="ex"></div>
 <details class="more"><summary>Tek tek malzeme seç</summary><div class="chips" id="exi"></div></details>
 </div>
+<div class="obnav"><span id="obstep" class="dt"></span><div><button id="obback" class="ghost">Geri</button><button id="obnext">İleri</button></div></div>
 <div class="go"><button id="gen">Yeni plan oluştur</button><button id="undo" class="ghost" disabled>Geri al</button></div>
+<button id="obstart" class="link">Adım adım kurulumu yeniden yap</button>
 </aside>
 
 <section aria-label="Haftalık plan">
@@ -605,6 +619,16 @@ function render(){
 addEventListener('claude:export',e=>e.detail.setRows('#days',S.plan.flatMap((day,d)=>slots().map(s=>{const m=calc(day[s],s);return {Gün:dLabel(d),Öğün:SLN[s],Yemek:m?.name||'',Kalori:m?fmt(m.kcal):'',Protein:m?fmt(m.p)+' g':'',Maliyet:m?TL(m.cost):'',Malzemeler:m?m.items.map(([k,g])=>I[k][0]+' '+amt(k,g)).join(', '):'',Hazırlanışı:m?steps(m.id).map((t,i)=>(i+1)+'. '+t).join(' '):''}}))));
 
 // ---------- boot ----------
+
+// first-run setup: walk through the settings one step at a time
+const OBN=4,OBT={1:'Hedefin',2:'Senin için',3:'Yemediklerin',4:'Bütçe ve market'};
+let ob=0;
+function obShow(n){ob=n;document.body.classList.add('ob');document.querySelectorAll('aside [data-st]').forEach(el=>el.classList.toggle('on',+el.dataset.st==n));
+  $('obstep').textContent='Adım '+n+' / '+OBN;$('obback').style.visibility=n>1?'visible':'hidden';$('obnext').textContent=n<OBN?'İleri':'Planımı oluştur';scrollTo(0,0)}
+function obEnd(){document.body.classList.remove('ob');ob=0;generate();hist=[];$('undo').disabled=true;cur=0;render();save();setTab('plan');toast('Haftalık planın hazır')}
+$('obnext').addEventListener('click',()=>ob<OBN?obShow(ob+1):obEnd());
+$('obback').addEventListener('click',()=>ob>1&&obShow(ob-1));
+$('obstart').addEventListener('click',()=>obShow(1));
 function start(d){
   let saved=d&&d.plan?d:null;
   if(!saved){try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
@@ -617,6 +641,7 @@ function start(d){
   fillStart();
   {const off=Math.round((today()-startDate())/864e5);cur=off>=0&&off<7?off:0}
   fillForm();render();save();setTab('plan');
+  if(!saved)obShow(1);
   try{if('serviceWorker' in navigator&&(location.protocol=='https:'||location.hostname=='localhost')&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
   hot?.snapshot(()=>S);
 }
